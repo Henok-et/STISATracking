@@ -70,9 +70,20 @@ export interface ReportingGlobeProps {
   className?: string;
   /** Sentence describing the whole globe, for assistive technology. */
   summary: string;
+  /**
+   * Whether the globe continuously auto-rotates.
+   * Defaults to false (static) to eliminate continuous CPU/GPU load and make
+   * member state boundaries easy to hover, inspect and click.
+   */
+  animate?: boolean;
 }
 
-export function ReportingGlobe({ countries, className, summary }: ReportingGlobeProps) {
+export function ReportingGlobe({
+  countries,
+  className,
+  summary,
+  animate = false,
+}: ReportingGlobeProps) {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const [hovered, setHovered] = useState<GlobeCountry | null>(null);
@@ -120,37 +131,37 @@ export function ReportingGlobe({ countries, className, summary }: ReportingGlobe
     else pathRefs.current.delete(iso2);
   }, []);
 
+  const draw = useCallback(() => {
+    // Tilt slightly so the equator is not dead-centre, which frames the
+    // continent better in a hero.
+    projection.rotate([lambdaRef.current, -8, 0]);
+
+    for (const feature of GEO.features) {
+      const el = pathRefs.current.get(feature.properties.iso2);
+      if (!el) continue;
+      const d = pathGen(feature as Feature<Geometry>);
+      // An empty path means the country is on the far side of the sphere.
+      if (d) {
+        el.setAttribute('d', d);
+        el.removeAttribute('visibility');
+      } else {
+        el.setAttribute('visibility', 'hidden');
+      }
+    }
+
+    if (graticuleRef.current) {
+      graticuleRef.current.setAttribute('d', pathGen(geoGraticule10()) ?? '');
+    }
+  }, [pathGen, projection]);
+
   useEffect(() => {
-    let frame = 0;
+    draw();
 
-    const draw = () => {
-      // Tilt slightly so the equator is not dead-centre, which frames the
-      // continent better in a hero.
-      projection.rotate([lambdaRef.current, -8, 0]);
-
-      for (const feature of GEO.features) {
-        const el = pathRefs.current.get(feature.properties.iso2);
-        if (!el) continue;
-        const d = pathGen(feature as Feature<Geometry>);
-        // An empty path means the country is on the far side of the sphere.
-        if (d) {
-          el.setAttribute('d', d);
-          el.removeAttribute('visibility');
-        } else {
-          el.setAttribute('visibility', 'hidden');
-        }
-      }
-
-      if (graticuleRef.current) {
-        graticuleRef.current.setAttribute('d', pathGen(geoGraticule10()) ?? '');
-      }
-    };
-
-    if (reducedMotion) {
-      draw();
+    if (reducedMotion || !animate) {
       return;
     }
 
+    let frame = 0;
     const tick = () => {
       if (!pausedRef.current && !dragRef.current) {
         lambdaRef.current += ROTATION_SPEED;
@@ -161,7 +172,7 @@ export function ReportingGlobe({ countries, className, summary }: ReportingGlobe
     frame = requestAnimationFrame(tick);
 
     return () => cancelAnimationFrame(frame);
-  }, [pathGen, projection, reducedMotion]);
+  }, [animate, draw, reducedMotion]);
 
   return (
     <div className={cn('relative', className)}>
@@ -185,6 +196,7 @@ export function ReportingGlobe({ countries, className, summary }: ReportingGlobe
         onPointerMove={(e) => {
           if (!dragRef.current) return;
           lambdaRef.current = dragRef.current.lambda + (e.clientX - dragRef.current.x) * 0.35;
+          draw();
         }}
         onPointerEnter={() => {
           pausedRef.current = true;

@@ -5,6 +5,7 @@ import { LogIn } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/button-link';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { LanguageSwitcher } from '@/components/language-switcher';
+import { AuLogo } from '@/components/au-logo';
 import { currentActor } from '@/lib/auth/guards';
 
 export async function SiteHeader() {
@@ -36,12 +37,7 @@ export async function SiteHeader() {
     <header className="glass sticky top-0 z-50 border-b">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className="grad-primary text-primary-foreground font-heading grid size-9 shrink-0 place-items-center rounded-md text-[0.62rem] font-bold tracking-tight shadow-sm"
-          >
-            {tBrand('mark')}
-          </span>
+          <AuLogo size="md" />
           <span className="leading-tight">
             <span className="font-heading block text-sm font-semibold">{tBrand('name')}</span>
             <span className="text-muted-foreground block text-[0.7rem]">{tBrand('tagline')}</span>

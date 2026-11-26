@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 
@@ -265,6 +265,7 @@ export async function updateCountry(input: unknown): Promise<ActionResult<void>>
       newValue: { shortName: after.shortName, regionId: after.regionId, active: after.active },
     });
 
+    revalidateTag('public-analytics', 'max');
     revalidatePath('/admin/countries');
     revalidatePath('/');
     return ok();

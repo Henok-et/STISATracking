@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { headers } from 'next/headers';
 import { Geist, Geist_Mono, Source_Serif_4, Noto_Sans_Arabic } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -7,6 +8,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { DemoBanner } from '@/components/demo-banner';
+import { NavigationSpinner } from '@/components/navigation-spinner';
 import { localeDir } from '@/i18n/config';
 import './globals.css';
 
@@ -38,6 +40,10 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description: t('intro'),
     applicationName: 'STISA 2034 M&E Platform',
+    icons: {
+      icon: '/AU logo.png',
+      apple: '/AU logo.png',
+    },
     robots: { index: true, follow: true },
   };
 }
@@ -50,8 +56,9 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const locale = await getLocale();
+  const [locale, requestHeaders] = await Promise.all([getLocale(), headers()]);
   const dir = localeDir(locale);
+  const nonce = requestHeaders.get('x-nonce') ?? undefined;
 
   return (
     <html
@@ -73,10 +80,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       */}
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <NextIntlClientProvider>
-          <ThemeProvider>
+          <ThemeProvider nonce={nonce}>
             {/* Keyboard users must be able to skip the navigation. */}
             <SkipLink />
             <DemoBanner />
+            <Suspense fallback={null}>
+              <NavigationSpinner />
+            </Suspense>
             {children}
             <Toaster position="top-right" richColors closeButton />
           </ThemeProvider>

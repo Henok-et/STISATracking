@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { LanguageSwitcher } from '@/components/language-switcher';
+import { AuLogo } from '@/components/au-logo';
 import { logout } from '@/lib/actions/account';
 import type { Actor } from '@/lib/auth/guards';
 
@@ -43,12 +44,7 @@ export async function PortalShell({
       <header className="glass sticky top-0 z-50 border-b">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-3">
-            <span
-              aria-hidden
-              className="grad-primary text-primary-foreground font-heading grid size-9 shrink-0 place-items-center rounded-md text-[0.62rem] font-bold tracking-tight shadow-sm"
-            >
-              AU
-            </span>
+            <AuLogo size="md" />
             <span className="hidden leading-tight sm:block">
               <span className="font-heading block text-sm font-semibold">STISA 2034</span>
               <span className="text-muted-foreground block text-[0.7rem]">{areaLabel}</span>

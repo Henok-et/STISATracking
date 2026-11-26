@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+
+/** Prevent search engines from indexing the focal-point portal. */
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
+
 
 import { getTranslations } from 'next-intl/server';
 import { currentActor } from '@/lib/auth/guards';

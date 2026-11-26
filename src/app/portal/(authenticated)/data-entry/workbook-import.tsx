@@ -3,8 +3,10 @@
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Loader2, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { toast } from 'sonner';
+import Slide from '@/components/ui/slide';
+import { CenteredSpinner } from '@/components/ui/centered-spinner';
 
 import { importWorkbook, type ImportPreview } from '@/lib/actions/import';
 import { Button } from '@/components/ui/button';
@@ -71,6 +73,7 @@ export function WorkbookImport({
 
   return (
     <Card>
+      <CenteredSpinner show={busy !== 'idle'} />
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <FileSpreadsheet className="size-4" aria-hidden />
@@ -105,13 +108,13 @@ export function WorkbookImport({
             disabled={!file || !editable || busy !== 'idle'}
             onClick={() => run(false)}
           >
-            {busy === 'previewing' ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+            {busy === 'previewing' ? <Slide size={16} /> : <Upload className="size-4" />}
             {t('check')}
           </Button>
 
           {preview && !preview.applied && preview.totals.willWrite > 0 ? (
             <Button size="sm" disabled={busy !== 'idle'} onClick={() => run(true)}>
-              {busy === 'applying' ? <Loader2 className="size-4 animate-spin" /> : null}
+              {busy === 'applying' ? <Slide size={16} /> : null}
               {t('apply', { count: preview.totals.willWrite })}
             </Button>
           ) : null}

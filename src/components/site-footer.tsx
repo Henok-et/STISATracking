@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { AuLogo } from '@/components/au-logo';
 
 export async function SiteFooter() {
   const [t, tNav, tBrand, tLang] = await Promise.all([
@@ -13,7 +14,10 @@ export async function SiteFooter() {
     <footer className="mt-16 border-t">
       <div className="text-muted-foreground mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <div className="space-y-2">
-          <p className="text-foreground font-heading font-semibold">{tBrand('name')}</p>
+          <div className="flex items-center gap-2.5">
+            <AuLogo size="sm" />
+            <p className="text-foreground font-heading font-semibold">{tBrand('name')}</p>
+          </div>
           <p className="leading-relaxed">{t('blurb')}</p>
         </div>
 

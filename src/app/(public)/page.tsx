@@ -30,6 +30,7 @@ import { RegionList } from './_components/region-list';
 import { CountryHeatmap } from './_components/country-heatmap';
 import { LeaderboardTable } from './_components/leaderboard-table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { StisaAdvancedStats } from '@/components/ui/stisa-advanced-stats';
 
 export const revalidate = 300;
 
@@ -114,7 +115,8 @@ export default async function ContinentalDashboard() {
   // ------------------------------------------------------------------ //
   const hero = (
     <Reveal>
-      <section className="mb-10 rounded-2xl border bg-gradient-to-br from-primary/8 via-transparent to-accent/5 p-6 ring-1 ring-primary/10 sm:p-8 lg:grid lg:grid-cols-12 lg:items-center lg:gap-10">
+      <section className="relative mb-10 overflow-hidden rounded-3xl border border-white/70 dark:border-white/10 bg-gradient-to-br from-primary/12 via-card/70 to-accent/8 p-6 sm:p-8 backdrop-blur-xl shadow-[0_20px_50px_-10px_rgba(0,0,0,0.07),inset_0_1px_2px_rgba(255,255,255,0.95),inset_0_-1px_1px_rgba(0,0,0,0.04)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.5),inset_0_1px_2px_rgba(255,255,255,0.2),inset_0_-1px_1px_rgba(0,0,0,0.4)] lg:grid lg:grid-cols-12 lg:items-center lg:gap-10">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/90 to-transparent dark:via-white/25" />
         <div className="lg:col-span-7">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="border-primary/30 bg-primary/8 text-primary">
@@ -231,95 +233,19 @@ export default async function ContinentalDashboard() {
 
         <TabsContent value="overview" className="space-y-10 focus-visible:outline-none">
           {/* ---------------------------------------------------------------- */}
-          {/* KPIs                                                              */}
+          {/* Continental Advanced Stats & Trajectory                          */}
           {/* ---------------------------------------------------------------- */}
-          <section aria-label={t('kpiRegion')} className="bento">
-            <Reveal className="lg:col-span-4">
-              <StatCard
-                label={t('kpi.completeness')}
-                value={overview.dataCompleteness.value === null ? null : pct(overview.dataCompleteness.value)}
-                suffix="%"
-                aggregate={overview.dataCompleteness}
-                icon={<Database className="size-4" />}
-                tone="primary"
-                footer={howCalculated}
-              />
-            </Reveal>
-            <Reveal delay={0.05} className="lg:col-span-4">
-              <StatCard
-                label={t('kpi.reporting')}
-                value={`${overview.countriesReporting} / ${overview.totalCountries}`}
-                hint={t('kpi.reportingHint', {
-                  missing: overview.totalCountries - overview.countriesReporting,
-                  indicators: overview.totalIndicators,
-                })}
-                icon={<Globe2 className="size-4" />}
-                tone="accent"
-                footer={
-                  <Link
-                    href="/countries"
-                    className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                  >
-                    {t('kpi.seeStates')} <ArrowRight className="size-3" aria-hidden />
-                  </Link>
-                }
-              />
-            </Reveal>
-            <Reveal delay={0.1} className="lg:col-span-4">
-              <StatCard
-                label={t('kpi.progress')}
-                value={overview.targetProgress.value === null ? null : pct(overview.targetProgress.value)}
-                suffix="%"
-                aggregate={overview.targetProgress}
-                hint={
-                  overview.unscoredIndicators > 0
-                    ? t('kpi.unscoredHint', { count: overview.unscoredIndicators })
-                    : undefined
-                }
-                icon={<Target className="size-4" />}
-                footer={howCalculated}
-              />
-            </Reveal>
-          </section>
-
-          {/* ---------------------------------------------------------------- */}
-          {/* Explain the two figures once, then never again on this page       */}
-          {/* ---------------------------------------------------------------- */}
-          <Reveal>
-            <section
-              aria-label={t('explainerStrip.aria')}
-              className="bg-muted/40 grid gap-4 rounded-lg border px-4 py-4 text-sm sm:grid-cols-2 sm:px-5"
-            >
-              <p className="leading-relaxed">
-                <span
-                  aria-hidden
-                  className="me-2 inline-block size-2.5 rounded-full bg-[var(--color-chart-1)] align-middle"
-                />
-                <span className="font-medium">{t('explainerStrip.completenessTerm')}</span>{' '}
-                <span className="text-muted-foreground">{t('explainerStrip.completenessBody')}</span>
-              </p>
-              <p className="leading-relaxed">
-                <span
-                  aria-hidden
-                  className="me-2 inline-block size-2.5 rounded-full bg-[var(--color-chart-2)] align-middle"
-                />
-                <span className="font-medium">{t('explainerStrip.progressTerm')}</span>{' '}
-                <span className="text-muted-foreground">{t('explainerStrip.progressBody')}</span>
-              </p>
-              <p className="text-muted-foreground border-t pt-3 text-xs leading-relaxed sm:col-span-2">
-                {t('explainerStrip.missing')}{' '}
-                <Link href="/methodology" className="text-primary font-medium hover:underline">
-                  {t('explainerStrip.link')}
-                </Link>
-              </p>
-            </section>
-          </Reveal>
+          <StisaAdvancedStats
+            overview={overview}
+            trendData={trendData}
+            cycleLabel={overview.cycleLabel ?? t('cyclePending')}
+          />
 
           {/* ---------------------------------------------------------------- */}
           {/* Heatmap — collapsed; the densest block, and completeness only     */}
           {/* ---------------------------------------------------------------- */}
           <Reveal>
-            <details className="group rounded-xl border bg-card">
+            <details className="group rounded-2xl border border-white/60 dark:border-white/10 bg-card/75 backdrop-blur-md shadow-[0_8px_30px_rgb(0,0,0,0.04),inset_0_1px_1.5px_rgba(255,255,255,0.85),inset_0_-1px_1px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.35),inset_0_1px_1.5px_rgba(255,255,255,0.16)]">
               <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-6 [&::-webkit-details-marker]:hidden">
                 <div>
                   <h2 className="font-heading text-lg font-semibold leading-none">{t('heatmap.title')}</h2>

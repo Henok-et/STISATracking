@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
 import { prisma } from '@/lib/db';
@@ -187,6 +187,7 @@ export async function transitionSubmission(
     revalidatePath('/admin/submissions');
     // Publication and withdrawal change what the public sees.
     if (to === 'PUBLISHED' || submission.status === 'PUBLISHED') {
+      revalidateTag('public-analytics', 'max');
       revalidatePath('/');
       revalidatePath('/countries', 'layout');
       revalidatePath('/sectors', 'layout');

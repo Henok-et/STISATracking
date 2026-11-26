@@ -11,15 +11,26 @@ import {
   ChevronDown,
   CloudOff,
   Info,
-  Loader2,
+  RotateCcw,
   Save,
   Send,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import Slide from '@/components/ui/slide';
+import { CenteredSpinner } from '@/components/ui/centered-spinner';
 
-import { saveValues, checkReadiness } from '@/lib/actions/data-entry';
+import { saveValues, checkReadiness, clearSubmissionValues } from '@/lib/actions/data-entry';
 import { transitionSubmission } from '@/lib/actions/workflow';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -28,6 +39,15 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Meter } from '@/components/data-display';
 import { cn } from '@/lib/utils';
+import {
+  Stepper,
+  StepperItem,
+  StepperTrigger,
+  StepperIndicator,
+  StepperTitle,
+  StepperDescription,
+  StepperSeparator,
+} from '@/components/ui/stepper';
 import type { SubmissionStatus, ValueState } from '@/generated/prisma/enums';
 
 /**
@@ -183,6 +203,10 @@ export function DataEntryWorkspace({
     { indicatorCode: string; indicatorName: string; message: string }[] | null
   >(null);
   const [submitting, setSubmitting] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [activeSectorIndex, setActiveSectorIndex] = useState(0);
 
   const storageKey = `stisa:draft:${submissionId}`;
 
@@ -363,6 +387,34 @@ export function DataEntryWorkspace({
     return map;
   }, [sectors, values, issues]);
 
+  const clearIndicator = useCallback(
+    (indicatorId: string) => {
+      if (!editable) return;
+      const nextValues = { ...valuesRef.current, [indicatorId]: { ...EMPTY } };
+      const nextDirty = new Set(dirtyRef.current).add(indicatorId);
+
+      valuesRef.current = nextValues;
+      dirtyRef.current = nextDirty;
+
+      setValues(nextValues);
+      setDirty(nextDirty);
+      setIssues((prev) => {
+        if (!prev[indicatorId]) return prev;
+        const copy = { ...prev };
+        delete copy[indicatorId];
+        return copy;
+      });
+      setSaveState('idle');
+      writeBuffer(nextValues, nextDirty);
+    },
+    [editable, writeBuffer],
+  );
+
+  const hasAnyData = useMemo(
+    () => Object.values(values).some((v) => hasAnyEntry(v)),
+    [values],
+  );
+
   const totalIndicators = sectors.reduce((a, s) => a + s.indicators.length, 0);
   const answered = readiness.totals.reported + readiness.totals.notApplicable;
 
@@ -375,26 +427,31 @@ export function DataEntryWorkspace({
   };
 
   const onReview = async () => {
-    await persist([...dirty], { silent: true });
-    const result = await checkReadiness(submissionId);
-    if (!result.ok) {
-      toast.error(t('checkFailed'), { description: result.error });
-      return;
-    }
-    setReadiness({
-      totals: result.data.totals,
-      checks: result.data.checks,
-      issueCount: result.data.issues.length,
-    });
-    setReviewIssues(
-      result.data.issues.map((i) => ({
-        indicatorCode: i.indicatorCode,
-        indicatorName: i.indicatorName,
-        message: i.message,
-      })),
-    );
-    if (result.data.ready) {
-      toast.success(t('readyToast'), { description: t('readyToastBody') });
+    setReviewing(true);
+    try {
+      await persist([...dirty], { silent: true });
+      const result = await checkReadiness(submissionId);
+      if (!result.ok) {
+        toast.error(t('checkFailed'), { description: result.error });
+        return;
+      }
+      setReadiness({
+        totals: result.data.totals,
+        checks: result.data.checks,
+        issueCount: result.data.issues.length,
+      });
+      setReviewIssues(
+        result.data.issues.map((i) => ({
+          indicatorCode: i.indicatorCode,
+          indicatorName: i.indicatorName,
+          message: i.message,
+        })),
+      );
+      if (result.data.ready) {
+        toast.success(t('readyToast'), { description: t('readyToastBody') });
+      }
+    } finally {
+      setReviewing(false);
     }
   };
 
@@ -423,6 +480,54 @@ export function DataEntryWorkspace({
     }
   };
 
+  const onClearAll = async () => {
+    setClearing(true);
+    try {
+      const result = await clearSubmissionValues(submissionId);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+
+      const resetMap: Record<string, WorkspaceValue> = {};
+      for (const s of sectors) {
+        for (const i of s.indicators) {
+          resetMap[i.id] = { ...EMPTY };
+        }
+      }
+      const emptyDirty = new Set<string>();
+      valuesRef.current = resetMap;
+      dirtyRef.current = emptyDirty;
+
+      setValues(resetMap);
+      setDirty(emptyDirty);
+      setIssues({});
+      setReviewIssues(null);
+      setSaveState('idle');
+      setReadiness((prev) => ({
+        ...prev,
+        issueCount: 0,
+        totals: {
+          ...prev.totals,
+          reported: 0,
+          notApplicable: 0,
+          missing: prev.totals.expected,
+          invalid: 0,
+          completenessPct: 0,
+        },
+      }));
+      try {
+        window.localStorage.removeItem(storageKey);
+      } catch {
+        // Ignore storage errors
+      }
+      setConfirmClearAll(false);
+      toast.success('All indicator values cleared');
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const toggleSector = (code: string) =>
     setOpen((prev) => {
       const next = new Set(prev);
@@ -434,6 +539,7 @@ export function DataEntryWorkspace({
   // ---- render -------------------------------------------------------------
   return (
     <div className="space-y-6">
+      <CenteredSpinner show={submitting || reviewing || clearing} />
       {/* Sticky summary bar */}
       <div className="glass sticky top-[6.5rem] z-30 -mx-4 rounded-none border-y px-4 py-3 sm:mx-0 sm:rounded-xl sm:border">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -480,16 +586,26 @@ export function DataEntryWorkspace({
       {/* Action bar */}
       {editable ? (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={onSaveDraft} variant="secondary" disabled={dirty.size === 0 || saveState === 'saving'}>
+          <Button onClick={onSaveDraft} variant="secondary" disabled={dirty.size === 0 || saveState === 'saving' || clearing}>
             <Save className="size-4" />
             {tPortal('saveDraft')}
           </Button>
-          <Button onClick={onReview} variant="outline">
-            <CheckCircle2 className="size-4" />
+          <Button onClick={onReview} variant="outline" disabled={reviewing || submitting || clearing}>
+            {reviewing ? <Slide size={16} /> : <CheckCircle2 className="size-4" />}
             {tPortal('review')}
           </Button>
-          <Button onClick={onSubmit} disabled={submitting}>
-            {submitting ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+          <Button
+            type="button"
+            variant="outline"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
+            disabled={clearing || submitting || reviewing || !hasAnyData}
+            onClick={() => setConfirmClearAll(true)}
+          >
+            <Trash2 className="size-4" />
+            Clear All
+          </Button>
+          <Button onClick={onSubmit} disabled={submitting || clearing}>
+            {submitting ? <Slide size={16} /> : <Send className="size-4" />}
             {tPortal('submitFinal')}
           </Button>
         </div>
@@ -533,89 +649,169 @@ export function DataEntryWorkspace({
         ) : null}
       </AnimatePresence>
 
-      {/* Sectors */}
-      <div className="space-y-3">
-        {sectors.map((sector) => {
-          const progress = sectorProgress.get(sector.code) ?? { done: 0, total: 0 };
-          const isOpen = open.has(sector.code);
+      {/* 2-Column Responsive Layout: Sectors & Category Stepper Progress Rail */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:gap-8 items-start">
+        {/* Main Sectors Column */}
+        <div className="space-y-3 lg:col-span-8 xl:col-span-9">
+          {sectors.map((sector, idx) => {
+            const progress = sectorProgress.get(sector.code) ?? { done: 0, total: 0 };
+            const isOpen = open.has(sector.code);
 
-          return (
-            <Card key={sector.code} className="overflow-hidden py-0">
-              <button
-                type="button"
-                onClick={() => toggleSector(sector.code)}
-                aria-expanded={isOpen}
-                className={cn(
-                  'hover:bg-muted/50 flex w-full items-center gap-3 border-l-4 px-5 py-4 text-left transition-colors',
-                  progress.total === 0
-                    ? 'border-l-border'
-                    : progress.done === progress.total
-                      ? 'border-l-success'
-                      : progress.done > 0
-                        ? 'border-l-accent'
-                        : 'border-l-destructive/50',
-                )}
+            return (
+              <Card
+                key={sector.code}
+                id={`sector-${sector.code}`}
+                className="overflow-hidden py-0 scroll-mt-48 transition-shadow hover:shadow-xs"
               >
-                <ChevronDown
-                  className={cn('size-4 shrink-0 transition-transform', isOpen && 'rotate-180')}
-                  aria-hidden
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium leading-snug">{sector.name}</p>
-                  {sector.subtitle ? (
-                    <p className="text-muted-foreground truncate text-xs">{sector.subtitle}</p>
-                  ) : null}
-                </div>
-                <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm tnum">
-                  <span
-                    className={cn(
-                      'size-2 rounded-full',
-                      progress.total === 0
-                        ? 'bg-muted-foreground/30'
-                        : progress.done === progress.total
-                          ? 'bg-success'
-                          : progress.done > 0
-                            ? 'bg-accent'
-                            : 'bg-destructive/60',
-                    )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSectorIndex(idx + 1);
+                    toggleSector(sector.code);
+                  }}
+                  aria-expanded={isOpen}
+                  className={cn(
+                    'hover:bg-muted/50 flex w-full items-center gap-3 border-l-4 px-5 py-4 text-left transition-colors',
+                    progress.total === 0
+                      ? 'border-l-border'
+                      : progress.done === progress.total
+                        ? 'border-l-success'
+                        : progress.done > 0
+                          ? 'border-l-accent'
+                          : 'border-l-destructive/50',
+                  )}
+                >
+                  <ChevronDown
+                    className={cn('size-4 shrink-0 transition-transform', isOpen && 'rotate-180')}
                     aria-hidden
                   />
-                  {t('sectorComplete', { done: progress.done, total: progress.total })}
-                </span>
-                <div className="hidden w-24 shrink-0 sm:block">
-                  <Meter
-                    value={progress.total === 0 ? 0 : (progress.done / progress.total) * 100}
-                  />
-                </div>
-              </button>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium leading-snug">{sector.name}</p>
+                    {sector.subtitle ? (
+                      <p className="text-muted-foreground truncate text-xs">{sector.subtitle}</p>
+                    ) : null}
+                  </div>
+                  <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm tnum">
+                    <span
+                      className={cn(
+                        'size-2 rounded-full',
+                        progress.total === 0
+                          ? 'bg-muted-foreground/30'
+                          : progress.done === progress.total
+                            ? 'bg-success'
+                            : progress.done > 0
+                              ? 'bg-accent'
+                              : 'bg-destructive/60',
+                      )}
+                      aria-hidden
+                    />
+                    {t('sectorComplete', { done: progress.done, total: progress.total })}
+                  </span>
+                  <div className="hidden w-24 shrink-0 sm:block">
+                    <Meter
+                      value={progress.total === 0 ? 0 : (progress.done / progress.total) * 100}
+                    />
+                  </div>
+                </button>
 
-              <AnimatePresence initial={false}>
-                {isOpen ? (
-                  <motion.div
-                    initial={reduced ? false : { height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                    className="overflow-hidden"
+                <AnimatePresence initial={false}>
+                  {isOpen ? (
+                    <motion.div
+                      initial={reduced ? false : { height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <CardContent className="space-y-4 border-t px-5 py-5">
+                        {sector.indicators.map((indicator) => (
+                          <IndicatorRow
+                            key={indicator.id}
+                            indicator={indicator}
+                            value={values[indicator.id] ?? EMPTY}
+                            issues={issues[indicator.id] ?? []}
+                            editable={editable}
+                            onChange={(patch) => update(indicator.id, patch)}
+                            onClear={() => clearIndicator(indicator.id)}
+                          />
+                        ))}
+                      </CardContent>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
+              </Card>
+            );
+          })}
+        </div>
+
+        {/* Sticky Category Stepper Progress Rail (Desktop) */}
+        <div className="hidden lg:block lg:col-span-4 xl:col-span-3">
+          <div className="sticky top-[10.5rem] rounded-2xl border border-border/80 bg-card/90 backdrop-blur-xs p-4 shadow-[inset_0_1px_1.5px_rgba(255,255,255,0.7),inset_0_-1px_1px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_1.5px_rgba(255,255,255,0.12),inset_0_-1px_1px_rgba(0,0,0,0.25),0_8px_24px_rgba(0,0,0,0.2)] max-h-[calc(100vh-12rem)] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 mb-4 border-b border-border">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
+                  Category Progress Rail
+                </h3>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {answered} of {readiness.totals.expected} indicators reported
+                </p>
+              </div>
+              <Badge variant="outline" className="text-[10px] font-mono">
+                {readiness.totals.completenessPct.toFixed(0)}%
+              </Badge>
+            </div>
+
+            <Stepper
+              orientation="vertical"
+              value={activeSectorIndex}
+              onValueChange={(val) => {
+                setActiveSectorIndex(val);
+                const s = sectors[val - 1] || sectors[val];
+                if (s) {
+                  setOpen((prev) => new Set(prev).add(s.code));
+                  document.getElementById(`sector-${s.code}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
+            >
+              {sectors.map((sector, idx) => {
+                const progress = sectorProgress.get(sector.code) ?? { done: 0, total: 0 };
+                const isComplete = progress.total > 0 && progress.done === progress.total;
+
+                return (
+                  <StepperItem
+                    key={sector.code}
+                    step={idx + 1}
+                    completed={isComplete}
+                    className="relative items-start [&:not(:last-child)]:pb-5"
                   >
-                    <CardContent className="space-y-4 border-t px-5 py-5">
-                      {sector.indicators.map((indicator) => (
-                        <IndicatorRow
-                          key={indicator.id}
-                          indicator={indicator}
-                          value={values[indicator.id] ?? EMPTY}
-                          issues={issues[indicator.id] ?? []}
-                          editable={editable}
-                          onChange={(patch) => update(indicator.id, patch)}
-                        />
-                      ))}
-                    </CardContent>
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
-            </Card>
-          );
-        })}
+                    <StepperTrigger
+                      onClick={() => {
+                        setActiveSectorIndex(idx + 1);
+                        setOpen((prev) => new Set(prev).add(sector.code));
+                        document.getElementById(`sector-${sector.code}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                      className="items-start text-left w-full hover:opacity-80 transition-opacity"
+                    >
+                      <StepperIndicator className="size-5 text-[10px]" />
+                      <div className="space-y-0.5 px-2 min-w-0 flex-1">
+                        <StepperTitle className="text-xs font-medium truncate block">
+                          {sector.name}
+                        </StepperTitle>
+                        <StepperDescription className="text-[10px] text-muted-foreground flex items-center gap-1.5">
+                          <span>{progress.done}/{progress.total} done</span>
+                          {isComplete && <span className="text-success text-[10px] font-semibold">✓</span>}
+                        </StepperDescription>
+                      </div>
+                    </StepperTrigger>
+                    {idx < sectors.length - 1 && (
+                      <StepperSeparator className="absolute inset-y-0 left-2.5 top-6 -order-1 m-0 -translate-x-1/2 h-[calc(100%-1.5rem)] w-0.5" />
+                    )}
+                  </StepperItem>
+                );
+              })}
+            </Stepper>
+          </div>
+        </div>
       </div>
 
       <p className="text-muted-foreground text-xs leading-relaxed">
@@ -632,11 +828,64 @@ export function DataEntryWorkspace({
         })}{' '}
         {t('currentStatusLine', { status: tStatus(status) })}
       </p>
+
+      <Dialog
+        open={confirmClearAll}
+        onOpenChange={(open) => {
+          if (!open && !clearing) setConfirmClearAll(false);
+        }}
+      >
+        <DialogContent className="sm:max-w-md" showCloseButton={!clearing}>
+          <DialogHeader>
+            <DialogTitle>Clear all indicator data?</DialogTitle>
+            <DialogDescription>
+              This will clear all entered values, notes, and sources across every indicator in this submission so you can start with a clean slate.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={clearing}
+              onClick={() => setConfirmClearAll(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={clearing}
+              onClick={onClearAll}
+            >
+              {clearing ? <Slide size={16} /> : <Trash2 className="size-4" />}
+              Clear All
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
+
+function hasAnyEntry(v: WorkspaceValue): boolean {
+  return (
+    v.dataAvailable ||
+    v.notApplicable ||
+    v.baselineValue.trim() !== '' ||
+    v.targetValue.trim() !== '' ||
+    v.actualValue.trim() !== '' ||
+    v.booleanValue !== null ||
+    v.textValue.trim() !== '' ||
+    v.categoricalValue.trim() !== '' ||
+    v.baselineYear !== null ||
+    v.currencyCode.trim() !== '' ||
+    v.notes.trim() !== '' ||
+    v.sourceName.trim() !== '' ||
+    v.sourceUrl.trim() !== ''
+  );
+}
 
 function hasValue(v: WorkspaceValue, dataType: string): boolean {
   if (NUMERIC.has(dataType)) return v.actualValue.trim() !== '';
@@ -650,7 +899,7 @@ function SaveIndicator({ state, dirty }: { state: string; dirty: number }) {
   if (state === 'saving')
     return (
       <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-        <Loader2 className="size-3.5 animate-spin" /> {t('saving')}
+        <Slide size={14} /> {t('saving')}
       </span>
     );
   if (state === 'error')
@@ -683,12 +932,14 @@ function IndicatorRow({
   issues,
   editable,
   onChange,
+  onClear,
 }: {
   indicator: WorkspaceIndicator;
   value: WorkspaceValue;
   issues: { field: string; message: string }[];
   editable: boolean;
   onChange: (patch: Partial<WorkspaceValue>) => void;
+  onClear: () => void;
 }) {
   const t = useTranslations('workspace');
   const tPortal = useTranslations('portal');
@@ -762,6 +1013,19 @@ function IndicatorRow({
             </p>
           ) : null}
         </div>
+        {editable && hasAnyEntry(value) ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={onClear}
+            className="text-muted-foreground hover:text-destructive shrink-0"
+            aria-label={`Clear ${indicator.code}`}
+          >
+            <RotateCcw className="size-3" />
+            Clear
+          </Button>
+        ) : null}
       </div>
 
       {/* Availability switches */}

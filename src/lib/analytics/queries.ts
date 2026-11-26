@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { cache } from 'react';
+import { unstable_cache } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { calculateProgress } from './progress';
 import { meanOfValid, completeness, round2, type Aggregate } from './aggregate';
@@ -189,7 +190,8 @@ export interface ContinentalOverview {
 }
 
 export const getContinentalOverview = cache(
-  async (reportingYear?: number): Promise<ContinentalOverview> => {
+  unstable_cache(
+    async (reportingYear?: number): Promise<ContinentalOverview> => {
     const cycle = reportingYear
       ? await prisma.reportingCycle.findUnique({ where: { reportingYear } })
       : await mostRecentPublishedCycle();
@@ -245,7 +247,10 @@ export const getContinentalOverview = cache(
       unscoredIndicators: unscored,
       totalIndicators,
     };
-  },
+    },
+    ['analytics-continental-overview'],
+    { revalidate: 300, tags: ['public-analytics'] },
+  ),
 );
 
 /**
@@ -295,7 +300,8 @@ export interface RegionPerformance {
 }
 
 export const getRegionalPerformance = cache(
-  async (requestedYear?: number): Promise<RegionPerformance[]> => {
+  unstable_cache(
+    async (requestedYear?: number): Promise<RegionPerformance[]> => {
     const reportingYear = await resolveReportingYear(requestedYear);
     const [regions, countries, requiredIndicators, facts] = await Promise.all([
       prisma.region.findMany({ orderBy: { sortOrder: 'asc' } }),
@@ -329,7 +335,10 @@ export const getRegionalPerformance = cache(
         ),
       };
     });
-  },
+    },
+    ['analytics-regional-performance'],
+    { revalidate: 300, tags: ['public-analytics'] },
+  ),
 );
 
 // ---------------------------------------------------------------------------
@@ -352,7 +361,8 @@ export interface SectorPerformance {
 }
 
 export const getSectorPerformance = cache(
-  async (requestedYear?: number): Promise<SectorPerformance[]> => {
+  unstable_cache(
+    async (requestedYear?: number): Promise<SectorPerformance[]> => {
     const reportingYear = await resolveReportingYear(requestedYear);
     const [sectors, facts, publishedCount] = await Promise.all([
       prisma.sector.findMany({
@@ -391,7 +401,10 @@ export const getSectorPerformance = cache(
         ),
       };
     });
-  },
+    },
+    ['analytics-sector-performance'],
+    { revalidate: 300, tags: ['public-analytics'] },
+  ),
 );
 
 // ---------------------------------------------------------------------------
@@ -410,7 +423,8 @@ export interface CountryRow {
 }
 
 export const getCountryLeaderboard = cache(
-  async (requestedYear?: number): Promise<CountryRow[]> => {
+  unstable_cache(
+    async (requestedYear?: number): Promise<CountryRow[]> => {
     const reportingYear = await resolveReportingYear(requestedYear);
     const [countries, requiredIndicators, facts, submissions] = await Promise.all([
       prisma.country.findMany({
@@ -454,7 +468,10 @@ export const getCountryLeaderboard = cache(
         ),
       };
     });
-  },
+    },
+    ['analytics-country-leaderboard'],
+    { revalidate: 300, tags: ['public-analytics'] },
+  ),
 );
 
 export interface HeatmapCell {
@@ -472,7 +489,9 @@ export interface Heatmap {
   cells: HeatmapCell[];
 }
 
-export const getCountrySectorHeatmap = cache(async (requestedYear?: number): Promise<Heatmap> => {
+export const getCountrySectorHeatmap = cache(
+  unstable_cache(
+    async (requestedYear?: number): Promise<Heatmap> => {
   const reportingYear = await resolveReportingYear(requestedYear);
   const [countries, sectors, facts] = await Promise.all([
     prisma.country.findMany({
@@ -525,7 +544,11 @@ export const getCountrySectorHeatmap = cache(async (requestedYear?: number): Pro
     })),
     cells,
   };
-});
+    },
+    ['analytics-country-sector-heatmap'],
+    { revalidate: 300, tags: ['public-analytics'] },
+  ),
+);
 
 // ---------------------------------------------------------------------------
 // Historical trend
@@ -541,7 +564,9 @@ export interface TrendPoint {
 }
 
 /** 2026 → 2028 → 2030 → 2033, restricted to cycles with published data. */
-export const getHistoricalTrend = cache(async (countryIso2?: string): Promise<TrendPoint[]> => {
+export const getHistoricalTrend = cache(
+  unstable_cache(
+    async (countryIso2?: string): Promise<TrendPoint[]> => {
   const [cycles, requiredIndicators] = await Promise.all([
     prisma.reportingCycle.findMany({ orderBy: { reportingYear: 'asc' } }),
     prisma.indicator.count({ where: { active: true, required: true } }),
@@ -579,7 +604,11 @@ export const getHistoricalTrend = cache(async (countryIso2?: string): Promise<Tr
   }
 
   return points;
-});
+    },
+    ['analytics-historical-trend'],
+    { revalidate: 300, tags: ['public-analytics'] },
+  ),
+);
 
 // ---------------------------------------------------------------------------
 // Country profile

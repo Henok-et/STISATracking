@@ -38,7 +38,7 @@ export async function login(_prev: unknown, formData: FormData): Promise<ActionR
     return fail('Enter your email address and password.', 'VALIDATION');
   }
 
-  const rateLimit = checkRateLimit(`login:${parsed.data.email}`, { limit: 5, windowMs: 60000 });
+  const rateLimit = await checkRateLimit(`login:${parsed.data.email}`, { limit: 5, windowMs: 60000 });
   if (!rateLimit.success) {
     return fail(LOGIN_MESSAGES.TooManyAttempts, 'TooManyAttempts');
   }
@@ -106,7 +106,7 @@ export async function changePassword(input: unknown): Promise<ActionResult<void>
   return guarded(async () => {
     const actor = await requireActor();
 
-    const rateLimit = checkRateLimit(`changePassword:${actor.id}`, { limit: 3, windowMs: 60000 });
+    const rateLimit = await checkRateLimit(`changePassword:${actor.id}`, { limit: 3, windowMs: 60000 });
     if (!rateLimit.success) {
       return fail('Too many attempts. Please try again later.', 'RATE_LIMITED');
     }

@@ -27,13 +27,22 @@ const nextConfig: NextConfig = {
             key: 'Strict-Transport-Security',
             value: 'max-age=63072000; includeSubDomains; preload',
           },
-          {
-            key: 'Content-Security-Policy',
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:;",
-          },
+          // Content-Security-Policy is intentionally absent here.
+          // src/proxy.ts generates a per-request nonce and attaches a
+          // strict nonce-based CSP on every response. A static CSP in this
+          // block cannot carry a nonce, so it would have to use unsafe-inline.
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+            value: 'camera=(), microphone=(), geolocation=()',
+          },
+          {
+            // Prevents Adobe Flash, PDF viewers and Silverlight from making
+            // cross-domain requests using this site's credentials.
+            // The middleware also sets this header; this entry covers static
+            // assets (_next/static, images) that are excluded from the
+            // middleware matcher.
+            key: 'X-Permitted-Cross-Domain-Policies',
+            value: 'none',
           },
         ],
       },

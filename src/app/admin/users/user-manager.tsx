@@ -2,9 +2,11 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { KeyRound, Loader2, UserPlus } from 'lucide-react';
+import { KeyRound, UserPlus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import Slide from '@/components/ui/slide';
+import { CenteredSpinner } from '@/components/ui/centered-spinner';
 
 import { createUser, updateUser, resetUserPassword } from '@/lib/actions/admin';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,6 +14,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import type { UserRole } from '@/generated/prisma/enums';
 
 interface UserRow {
@@ -86,23 +96,33 @@ export function UserManager({
   }
 
   async function toggleActive(user: UserRow) {
-    const result = await updateUser({ userId: user.id, active: !user.active });
-    if (!result.ok) {
-      toast.error(result.error);
-      return;
+    setPending(true);
+    try {
+      const result = await updateUser({ userId: user.id, active: !user.active });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(user.active ? t('accountDeactivated') : t('accountReactivated'));
+      refresh();
+    } finally {
+      setPending(false);
     }
-    toast.success(user.active ? t('accountDeactivated') : t('accountReactivated'));
-    refresh();
   }
 
   async function reassign(user: UserRow, countryId: string) {
-    const result = await updateUser({ userId: user.id, countryId });
-    if (!result.ok) {
-      toast.error(result.error);
-      return;
+    setPending(true);
+    try {
+      const result = await updateUser({ userId: user.id, countryId });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(t('assignmentUpdated'));
+      refresh();
+    } finally {
+      setPending(false);
     }
-    toast.success(t('assignmentUpdated'));
-    refresh();
   }
 
   async function onReset(formData: FormData) {
@@ -138,6 +158,7 @@ export function UserManager({
 
   return (
     <div className="space-y-6">
+      <CenteredSpinner show={pending} />
       {showCreate ? (
         <Card>
           <CardHeader>
@@ -212,7 +233,7 @@ export function UserManager({
 
               <div className="flex gap-2 sm:col-span-2">
                 <Button type="submit" disabled={pending}>
-                  {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+                  {pending ? <Slide size={16} /> : null}
                   {t('createAccount')}
                 </Button>
                 <Button type="button" variant="ghost" onClick={() => setShowCreate(false)}>
@@ -252,30 +273,6 @@ export function UserManager({
           </div>
         </CardHeader>
         <CardContent>
-          {resetFor ? (
-            <form action={onReset} className="mb-6 space-y-3 rounded-lg border p-4">
-              <p className="text-sm font-medium">
-                {t('resetPasswordFor', { name: resetFor.name, email: resetFor.email })}
-              </p>
-              <Input
-                name="password"
-                type="password"
-                required
-                placeholder={t('newTemporaryPassword')}
-                className="max-w-sm"
-              />
-              <div className="flex gap-2">
-                <Button type="submit" disabled={pending}>
-                  {pending ? <Loader2 className="size-4 animate-spin" /> : null}
-                  {t('resetPasswordButton')}
-                </Button>
-                <Button type="button" variant="ghost" onClick={() => setResetFor(null)}>
-                  {tCommon('cancel')}
-                </Button>
-              </div>
-            </form>
-          ) : null}
-
           <div className="scroll-x">
             <table className="w-full min-w-[52rem] text-sm">
               <thead>
@@ -334,13 +331,14 @@ export function UserManager({
                     </td>
                     <td className="py-2.5">
                       <div className="flex flex-wrap gap-1">
-                        <Button size="xs" variant="ghost" onClick={() => setResetFor(u)}>
+                        <Button size="xs" variant="ghost" disabled={pending} onClick={() => setResetFor(u)}>
                           <KeyRound className="size-3" />
                           {t('reset')}
                         </Button>
                         <Button
                           size="xs"
                           variant={u.active ? 'ghost' : 'secondary'}
+                          disabled={pending}
                           onClick={() => toggleActive(u)}
                         >
                           {u.active ? t('deactivate') : t('reactivate')}
@@ -354,6 +352,48 @@ export function UserManager({
           </div>
         </CardContent>
       </Card>
+
+      <Dialog
+        open={Boolean(resetFor)}
+        onOpenChange={(open) => {
+          if (!open && !pending) setResetFor(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md" showCloseButton={!pending}>
+          <DialogHeader>
+            <DialogTitle>{t('resetPasswordButton')}</DialogTitle>
+            {resetFor ? (
+              <DialogDescription>
+                {t('resetPasswordFor', { name: resetFor.name, email: resetFor.email })}
+              </DialogDescription>
+            ) : null}
+          </DialogHeader>
+          <form action={onReset} className="space-y-4">
+            <Input
+              name="password"
+              type="password"
+              required
+              autoFocus
+              placeholder={t('newTemporaryPassword')}
+              aria-label={t('newTemporaryPassword')}
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => setResetFor(null)}
+              >
+                {tCommon('cancel')}
+              </Button>
+              <Button type="submit" disabled={pending}>
+                {pending ? <Slide size={16} /> : null}
+                {t('resetPasswordButton')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

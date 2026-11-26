@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useTranslations } from 'next-intl';
-import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { changePassword } from '@/lib/actions/account';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import Slide from '@/components/ui/slide';
+import { CenteredSpinner } from '@/components/ui/centered-spinner';
 
 export function ChangePasswordForm() {
   const router = useRouter();
@@ -47,6 +48,7 @@ export function ChangePasswordForm() {
 
   return (
     <form action={onSubmit} className="max-w-sm space-y-4">
+      <CenteredSpinner show={pending} />
       <PasswordField
         id="currentPassword"
         label={t('currentPassword')}
@@ -66,7 +68,7 @@ export function ChangePasswordForm() {
         error={errors.confirmPassword?.[0]}
       />
       <Button type="submit" disabled={pending}>
-        {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+        {pending ? <Slide size={16} /> : null}
         {t('changePasswordButton')}
       </Button>
     </form>

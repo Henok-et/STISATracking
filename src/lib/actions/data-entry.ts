@@ -107,7 +107,7 @@ export async function saveValues(input: unknown): Promise<ActionResult<SaveValue
 
     const actor = await requireActor();
 
-    const rateLimit = checkRateLimit(`saveValues:${actor.id}`, { limit: 30, windowMs: 60000 });
+    const rateLimit = await checkRateLimit(`saveValues:${actor.id}`, { limit: 30, windowMs: 60000 });
     if (!rateLimit.success) {
       return fail('Too many requests. Please wait a moment before saving again.', 'RATE_LIMITED');
     }
@@ -280,5 +280,37 @@ export async function checkReadiness(submissionId: string) {
 
     const report = await evaluateReadiness(submissionId);
     return ok(report);
+  });
+}
+
+/** Clears all entered indicator values for a draft submission so the focal point has a clean slate. */
+export async function clearSubmissionValues(
+  submissionId: string,
+): Promise<ActionResult<{ cleared: number }>> {
+  return guarded(async () => {
+    if (!submissionId) return fail('Invalid submission.', 'BAD_REQUEST');
+
+    const actor = await requireActor();
+    const submission = await authorizeDataEntry(actor, submissionId);
+
+    const { count } = await prisma.submissionValue.deleteMany({
+      where: { submissionId: submission.id },
+    });
+
+    await refreshCompleteness(submission.id);
+
+    await recordAudit(actor, {
+      action: 'SUBMISSION_VALUE_CHANGED',
+      entity: 'Submission',
+      entityId: submission.id,
+      countryId: submission.countryId,
+      submissionId: submission.id,
+      newValue: { clearedAll: true, clearedCount: count },
+    });
+
+    revalidatePath('/portal');
+    revalidatePath('/portal/data-entry');
+
+    return ok({ cleared: count });
   });
 }

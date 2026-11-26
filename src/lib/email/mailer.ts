@@ -1,6 +1,6 @@
 import 'server-only';
 
-import nodemailer, { type Transporter } from 'nodemailer';
+import nodemailer from 'nodemailer';
 
 /**
  * Outbound email.
@@ -27,6 +27,8 @@ export interface Message {
   html?: string;
   replyTo?: string;
 }
+
+type Transporter = ReturnType<typeof nodemailer.createTransport>;
 
 let cached: Transporter | null | undefined;
 

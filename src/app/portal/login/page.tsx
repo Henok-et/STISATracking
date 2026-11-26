@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { ShieldCheck } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import { AuLogo } from '@/components/au-logo';
+import { ProSignInPortal } from '@/components/ui/pro-sign-in-animation';
 import { LoginForm } from './login-form';
 
 export const metadata: Metadata = {
@@ -23,49 +25,81 @@ export default async function LoginPage({
   const tBrand = await getTranslations('brand');
 
   return (
-    <main id="main" className="flex flex-1 flex-col">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3">
-            <span
-              aria-hidden
-              className="bg-primary text-primary-foreground font-heading grid size-10 place-items-center rounded-md text-[0.62rem] font-bold tracking-tight"
-            >
-              {tBrand('mark')}
+    <ProSignInPortal gradientTheme="au">
+      {/* Top Header */}
+      <header className="top">
+        <Link href="/" className="flex items-center gap-3 group">
+          <AuLogo
+            size="md"
+            className="size-10 rounded-xl ring-1 ring-white/25 transition-transform group-hover:scale-105"
+          />
+          <span className="leading-tight text-left">
+            <span className="font-heading block text-sm font-semibold text-foreground">
+              {tBrand('name')}
             </span>
-            <span className="leading-tight">
-              <span className="font-heading block text-sm font-semibold">{tBrand('name')}</span>
-              <span className="text-muted-foreground block text-xs">{tBrand('tagline')}</span>
+            <span className="block text-[0.7rem] text-primary dark:text-emerald-300/80">
+              {tBrand('tagline')}
             </span>
-          </Link>
-          <ThemeToggle />
+          </span>
+        </Link>
+
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher className="hidden sm:inline-flex bg-white/75 dark:bg-white/[0.05] border-black/10 dark:border-white/10 text-foreground dark:text-white" />
+          <div className="rounded-xl bg-white/75 dark:bg-white/[0.05] p-1 backdrop-blur-md border border-black/10 dark:border-white/10">
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+
+      {/* Main Celestial Sign-In Form Container */}
+      <main className="col">
+        {/* AU Crest Logo Emblem */}
+        <div className="mark rise">
+          <AuLogo
+            size="lg"
+            decorative={false}
+            className="shadow-[0_0_24px_rgba(0,155,77,0.2)] dark:shadow-[0_0_24px_rgba(0,155,77,0.35)] border border-emerald-500/25 dark:border-emerald-400/30"
+          />
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">{t('signInTitle')}</CardTitle>
-            <CardDescription>
-              {t('signInSubtitle')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <LoginForm callbackUrl={callbackUrl} />
-          </CardContent>
-        </Card>
-
-        <p className="text-muted-foreground mt-6 flex items-start gap-2 text-xs leading-relaxed">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>
-            {t('securityNote')}
-          </span>
+        <h1 className="rise text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+          {t('signInTitle')}
+        </h1>
+        <p className="sub rise max-w-sm text-xs leading-relaxed text-muted-foreground">
+          {t('signInSubtitle')}
         </p>
 
-        <p className="text-muted-foreground mt-4 text-xs">
-          <Link href="/" className="hover:text-foreground underline underline-offset-4">
+        {/* Floating Frosted Glass Institutional Card */}
+        <div className="w-full rounded-2xl border border-black/8 dark:border-emerald-300/20 bg-white/75 dark:bg-[#0b2e1e]/60 p-6 sm:p-7 shadow-[0_20px_50px_rgba(0,0,0,0.08),inset_0_1px_1.5px_rgba(255,255,255,0.9)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.45),inset_0_1px_1.5px_rgba(255,255,255,0.22)] backdrop-blur-xl">
+          <LoginForm callbackUrl={callbackUrl} />
+        </div>
+
+        <div className="rise mt-5 text-center">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-4"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden />
             {t('returnPublic')}
           </Link>
-        </p>
-      </div>
-    </main>
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="foot">
+        <span>Science, Technology & Innovation Strategy for Africa (STISA-2034)</span>
+        <nav>
+          <Link href="/methodology" className="hover:text-foreground transition-colors">
+            Methodology
+          </Link>
+          <Link href="/sectors" className="hover:text-foreground transition-colors">
+            Sectors
+          </Link>
+          <Link href="/countries" className="hover:text-foreground transition-colors">
+            Member States
+          </Link>
+        </nav>
+      </footer>
+    </ProSignInPortal>
   );
 }

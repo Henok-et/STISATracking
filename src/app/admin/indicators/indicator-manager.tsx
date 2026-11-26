@@ -2,9 +2,11 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, Loader2, Pencil } from 'lucide-react';
+import { ChevronDown, Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import Slide from '@/components/ui/slide';
+import { CenteredSpinner } from '@/components/ui/centered-spinner';
 
 import { updateIndicatorDefinition, setIndicatorActive } from '@/lib/actions/admin';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -157,21 +159,27 @@ export function IndicatorManager({
       if (reason !== null) toast.error(t('reasonTooShort'));
       return;
     }
-    const result = await setIndicatorActive({
-      indicatorId: indicator.id,
-      active: !indicator.active,
-      reason: reason.trim(),
-    });
-    if (!result.ok) {
-      toast.error(result.error);
-      return;
+    setPending(true);
+    try {
+      const result = await setIndicatorActive({
+        indicatorId: indicator.id,
+        active: !indicator.active,
+        reason: reason.trim(),
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(indicator.active ? t('indicatorDeactivated') : t('indicatorReactivated'));
+      refresh();
+    } finally {
+      setPending(false);
     }
-    toast.success(indicator.active ? t('indicatorDeactivated') : t('indicatorReactivated'));
-    refresh();
   }
 
   return (
     <div className="space-y-4">
+      <CenteredSpinner show={pending} />
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle>
@@ -309,7 +317,7 @@ export function IndicatorManager({
 
               <div className="flex gap-2 sm:col-span-2">
                 <Button type="submit" disabled={pending}>
-                  {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+                  {pending ? <Slide size={16} /> : null}
                   {t('createVersion', { version: editing.currentVersion + 1 })}
                 </Button>
                 <Button type="button" variant="ghost" onClick={() => setEditing(null)}>

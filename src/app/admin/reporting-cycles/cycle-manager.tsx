@@ -2,9 +2,11 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import Slide from '@/components/ui/slide';
+import { CenteredSpinner } from '@/components/ui/centered-spinner';
 
 import { updateReportingCycle, announceCycle } from '@/lib/actions/admin';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -91,6 +93,7 @@ export function CycleManager({ cycles }: { cycles: CycleRow[] }) {
 
   return (
     <div className="space-y-4">
+      <CenteredSpinner show={pending || announcing !== null} />
       {cycles.map((c) => (
         <Card key={c.id}>
           <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
@@ -122,7 +125,7 @@ export function CycleManager({ cycles }: { cycles: CycleRow[] }) {
                   onClick={() => onAnnounce(c)}
                 >
                   {announcing === c.id ? (
-                    <Loader2 className="size-4 animate-spin" />
+                    <Slide size={16} />
                   ) : (
                     <Send className="size-4" />
                   )}
@@ -171,7 +174,7 @@ export function CycleManager({ cycles }: { cycles: CycleRow[] }) {
                 </div>
                 <div className="sm:col-span-3">
                   <Button type="submit" disabled={pending}>
-                    {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+                    {pending ? <Slide size={16} /> : null}
                     {t('saveCycle')}
                   </Button>
                   <p className="text-muted-foreground mt-2 text-xs">{t('onlyOneOpen')}</p>

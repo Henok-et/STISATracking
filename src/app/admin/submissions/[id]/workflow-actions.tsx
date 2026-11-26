@@ -3,11 +3,12 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { transitionSubmission } from '@/lib/actions/workflow';
 import { Button } from '@/components/ui/button';
+import Slide from '@/components/ui/slide';
+import { CenteredSpinner } from '@/components/ui/centered-spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import type { TransitionLabelKey } from '@/lib/submissions/workflow';
@@ -89,6 +90,7 @@ export function WorkflowActions({
 
   return (
     <div className="space-y-4">
+      <CenteredSpinner show={pendingTo !== null} />
       <div className="flex flex-wrap gap-2">
         {transitions.map((tr) => (
           <Button
@@ -97,7 +99,7 @@ export function WorkflowActions({
             disabled={pendingTo !== null}
             onClick={() => (tr.requiresNote ? setNoteFor(tr) : run(tr))}
           >
-            {pendingTo === tr.to ? <Loader2 className="size-4 animate-spin" /> : null}
+            {pendingTo === tr.to ? <Slide size={16} /> : null}
             {tLabel(tr.labelKey)}
           </Button>
         ))}
@@ -125,7 +127,7 @@ export function WorkflowActions({
               disabled={note.trim().length === 0 || pendingTo !== null}
               onClick={() => run(noteFor, note.trim())}
             >
-              {pendingTo ? <Loader2 className="size-4 animate-spin" /> : null}
+              {pendingTo ? <Slide size={16} /> : null}
               {t('confirm')}
             </Button>
             <Button
